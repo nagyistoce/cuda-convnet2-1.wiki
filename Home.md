@@ -279,3 +279,9 @@ References
 
     One weird trick for parallelizing convolutional neural networks 
 
+The two code parts:
+
+https://code.google.com/p/cuda-convnet2/source/browse/cudaconvnet/src/copypipeline.cu 
+https://code.google.com/p/cuda-convnet2/source/browse/cudaconvnet/src/reducepipeline.cu
+
+
