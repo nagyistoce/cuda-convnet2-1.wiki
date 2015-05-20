@@ -17,14 +17,14 @@ gpu=0
 
 Please note that this does not actually refer to the 0 device returned by nvidia-smi, but rather to the first argument passed on the command-line --gpu option. In other words, if you run cuda-convnet2 with the line
 
-python convnet.py --load-file /path/to/checkpoint --gpu 3,2,1,0
+`python convnet.py --load-file /path/to/checkpoint --gpu 3,2,1,0`
 
 then gpu=0 will refer to CUDA device 3.
 Data parallelism
 
 Data parallelism is the simplest parallelization scheme, and it's also the simplest to specify in cuda-convnet2. In data parallelism, each GPU is given different data examples to train on, and the GPUs synchronously train the same model on their respective data examples. You can specify a data-parallel layer in a cuda-convnet2 configuration file like this:
 
-[conv1]
+``[conv1]
 type=conv
 inputs=data
 channels=3
@@ -35,7 +35,7 @@ filterSize=11
 initW=0.01
 sumWidth=4
 sharedBiases=1
-gpu=0,1
+gpu=0,1`
 
 This indicates that this layer should run on two GPUs, and each GPU will be given half of each minibatch to train on. All subsequent layers inherit the GPUs of their first input layer, so it is not necessary to add gpu=0,1 to the remaining layer definitions.
 
@@ -43,14 +43,14 @@ The layer conv1 is said to consist of two replicas, because it's the same layer 
 
 Note that since each GPU will now be running only half of each minibatch, you should increase the minibatch size to preserve computational efficiency. In other words, you'll want to run this model with a minibatch size of 256 instead of 128.
 
-python convnet.py --data-path /usr/local/storage/akrizhevsky/ilsvrc-2012-batches --train-range 0-417 --test-range 1000-1016 --save-path /usr/local/storage/akrizhevsky/tmp  --epochs 90 --layer-def layers/layers-imagenet-2gpu-data.cfg --layer-params layers/layer-params-imagenet-2gpu-data.cfg --data-provider image --inner-size 224 --gpu 0 --mini 256 --test-freq 201 --color-noise 0.1
+`python convnet.py --data-path /usr/local/storage/akrizhevsky/ilsvrc-2012-batches --train-range 0-417 --test-range 1000-1016 --save-path /usr/local/storage/akrizhevsky/tmp  --epochs 90 --layer-def layers/layers-imagenet-2gpu-data.cfg --layer-params layers/layer-params-imagenet-2gpu-data.cfg --data-provider image --inner-size 224 --gpu 0 --mini 256 --test-freq 201 --color-noise 0.1`
 
 This will train the model with an effective minibatch size of 256, with each GPU training on 128 examples at a time.
 Model parallelism
 
 In model parallelism, different GPUs train different layers on the same data examples. Specifying this kind of parallelism is unfortunately a bit more verbose in the config file, but it isn’t hard:
 
-[conv1a]
+`[conv1a]
 type=conv
 inputs=data
 channels=3
@@ -74,13 +74,13 @@ filterSize=11
 initW=0.01
 sumWidth=4
 sharedBiases=1
-gpu=1
+gpu=1`
 
 This says that the layer conv1a will run on GPU 0 while the layer conv1b will run on GPU 1. The layers take the same input data and execute in parallel.
 
 Any layer can take any other layer as input, including layers that run on different GPUs. For example:
 
-[conv1a]
+`[conv1a]
 type=conv
 inputs=data
 channels=3
@@ -130,13 +130,13 @@ filterSize=3
 initW=0.01
 sumWidth=4
 sharedBiases=1
-gpu=1
+gpu=1`
 
 Here, the layers conv2a and conv2b take both conv1a and conv1b as inputs. An implicit copy operation is performed in order to get the output of conv1a into the input of conv2b, as well as the output of conv1b into the input of conv2a.
 
 If you have more than two GPUs, you can also use data parallelism and model parallelism simultaneously:
 
-[conv1a]
+`[conv1a]
 type=conv
 inputs=data
 channels=3
@@ -186,7 +186,7 @@ filterSize=3
 initW=0.01
 sumWidth=4
 sharedBiases=1
-gpu=2,3
+gpu=2,3`
 
 This implements a "two-tower" model in which there are two replicas of each tower, where each replica trains on different data examples. The first tower, consisting of conv1a and conv2a, runs on GPUs 0 and 1, while the second tower, consisting of conv1b and conv2b, runs on GPUs 2 and 3.
 
@@ -195,7 +195,7 @@ The hybrid approach described in [1]
 
 As argued in [1], it can be beneficial to use different types of parallelism in different layers. In particular, it's nice to be able to use data parallelism in the convolutional layers and model parallelism in the fully-connected layers. Here's how you do it:
 
-[pool3]
+`[pool3]
 type=pool
 pool=max
 inputs=conv5
@@ -221,7 +221,7 @@ outputs=2048
 initW=0.01
 initB=1
 neuron=relu
-gpu=1
+gpu=1`
 
 So the syntax is just a composition of the syntaxes for data and model parallelism. The layer pool3 here has two replicas while the following layers each have one replica.
 
@@ -244,14 +244,14 @@ Since there are two backward passes through the fully-connected layers, we can e
 
 This is controlled with the updatePeriod parameter in the layer parameter file. For example, to update the fully-connected weights as often as possible, you can write:
 
-[fc2048a]
+`[fc2048a]
 momW=0.9
 momB=0.9
 wc=0.0005
 wball=0
 epsW=dexp[base=0.01;tgtFactor=250;numSteps=4]
 epsB=dexp[base=0.02;tgtFactor=10;numSteps=2]
-updatePeriod=1
+updatePeriod=1`
 
 updatePeriod=1 indicates that the net should update the weights during every backward pass. Setting updatePeriod=2 would indicate that the net should update the weights every two backward passes (accumulating the gradient throughout). And so forth. Obviously, the updatePeriod must divide the total number of backward passes per minibatch.
 Quick multi-GPU examples
@@ -259,21 +259,21 @@ Quick multi-GPU examples
 Here are some examples of multi-GPU config files and run-lines to give you an idea how to run these models.
 Two-GPU data parallelism
 
-python convnet.py --data-path /usr/local/storage/akrizhevsky/ilsvrc-2012-batches --train-range 0-417 --test-range 1000-1016 --save-path /usr/local/storage/akrizhevsky/tmp  --epochs 90 --layer-def layers/layers-imagenet-2gpu-data.cfg --layer-params layers/layer-params-imagenet-2gpu-data.cfg --data-provider image --inner-size 224 --gpu 0,1 --mini 256 --test-freq 201 --color-noise 0.1
+`python convnet.py --data-path /usr/local/storage/akrizhevsky/ilsvrc-2012-batches --train-range 0-417 --test-range 1000-1016 --save-path /usr/local/storage/akrizhevsky/tmp  --epochs 90 --layer-def layers/layers-imagenet-2gpu-data.cfg --layer-params layers/layer-params-imagenet-2gpu-data.cfg --data-provider image --inner-size 224 --gpu 0,1 --mini 256 --test-freq 201 --color-noise 0.1`
 
 Two-GPU model parallelism
 
 Note: this is not exactly the same model as above.
 
-python convnet.py --data-path /usr/local/storage/akrizhevsky/ilsvrc-2012-batches --train-range 0-417 --test-range 1000-1016 --save-path /usr/local/storage/akrizhevsky/tmp  --epochs 90 --layer-def layers/layers-imagenet-2gpu-model.cfg --layer-params layers/layer-params-imagenet-2gpu-model.cfg --data-provider image --inner-size 224 --gpu 0,1 --mini 128 --test-freq 201 --color-noise 0.1
+`python convnet.py --data-path /usr/local/storage/akrizhevsky/ilsvrc-2012-batches --train-range 0-417 --test-range 1000-1016 --save-path /usr/local/storage/akrizhevsky/tmp  --epochs 90 --layer-def layers/layers-imagenet-2gpu-model.cfg --layer-params layers/layer-params-imagenet-2gpu-model.cfg --data-provider image --inner-size 224 --gpu 0,1 --mini 128 --test-freq 201 --color-noise 0.1`
 
 Four-GPU data parallelism
 
-python convnet.py --data-path /usr/local/storage/akrizhevsky/ilsvrc-2012-batches --train-range 0-417 --test-range 1000-1016 --save-path /usr/local/storage/akrizhevsky/tmp  --epochs 90 --layer-def layers/layers-imagenet-4gpu-data.cfg  --layer-params layers/layer-params-imagenet-4gpu-data.cfg --data-provider image --inner-size 224 --gpu 0,1,2,3 --mini 512 --test-freq 201 --color-noise 0.1
+`python convnet.py --data-path /usr/local/storage/akrizhevsky/ilsvrc-2012-batches --train-range 0-417 --test-range 1000-1016 --save-path /usr/local/storage/akrizhevsky/tmp  --epochs 90 --layer-def layers/layers-imagenet-4gpu-data.cfg  --layer-params layers/layer-params-imagenet-4gpu-data.cfg --data-provider image --inner-size 224 --gpu 0,1,2,3 --mini 512 --test-freq 201 --color-noise 0.1`
 
 Four-GPU data parallelism in convolutional layers, model parallelism in fully-connected layers
 
-python convnet.py --data-path /usr/local/storage/akrizhevsky/ilsvrc-2012-batches --train-range 0-417 --test-range 1000-1016 --save-path /usr/local/storage/akrizhevsky/tmp  --epochs 90 --layer-def layers/layers-imagenet-4gpu-data-model.cfg --layer-params layers/layer-params-imagenet-4gpu-data-model.cfg --data-provider image --inner-size 224 --gpu 0,1,2,3 --mini 512 --test-freq 201 --color-noise 0.1
+`python convnet.py --data-path /usr/local/storage/akrizhevsky/ilsvrc-2012-batches --train-range 0-417 --test-range 1000-1016 --save-path /usr/local/storage/akrizhevsky/tmp  --epochs 90 --layer-def layers/layers-imagenet-4gpu-data-model.cfg --layer-params layers/layer-params-imagenet-4gpu-data-model.cfg --data-provider image --inner-size 224 --gpu 0,1,2,3 --mini 512 --test-freq 201 --color-noise 0.1`
 
 References
 
