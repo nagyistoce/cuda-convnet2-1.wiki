@@ -24,7 +24,7 @@ Data parallelism
 
 Data parallelism is the simplest parallelization scheme, and it's also the simplest to specify in cuda-convnet2. In data parallelism, each GPU is given different data examples to train on, and the GPUs synchronously train the same model on their respective data examples. You can specify a data-parallel layer in a cuda-convnet2 configuration file like this:
 
-``[conv1]
+`[conv1]
 type=conv
 inputs=data
 channels=3
